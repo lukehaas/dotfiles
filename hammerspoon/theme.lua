@@ -9,10 +9,8 @@
 
 local M = {}
 
--- The name macOS reports for the B13. A placeholder until it's confirmed:
--- with the B13 connected, list the real names with
 --   hs -c 'for _, s in ipairs(hs.screen.allScreens()) do print(s:name()) end'
-local EINK_SCREEN = "B13"
+local EINK_SCREEN = "RTK FHD"
 
 local HOME = os.getenv("HOME")
 local THEME_CMD = HOME .. "/.config/bin/theme"
