@@ -41,7 +41,7 @@ if theme == "eink" then
   config.bold_brightens_ansi_colors = "No"
   config.cursor_blink_rate = 0
   config.animation_fps = 1
-  config.font_size = 17.0
+  config.font_size = 18.0
   -- config.freetype_load_target = "Mono"
 else
   config.color_scheme = "Catppuccin Espresso"
