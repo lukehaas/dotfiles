@@ -5,3 +5,4 @@
 --ignore=macos
 --ignore=via
 --ignore=homebrew
+--ignore=firefox

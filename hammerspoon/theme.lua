@@ -1,15 +1,9 @@
--- Switch the terminal theme to match the screen WezTerm is on: E-Ink colours
--- on the Bigme B13, Catppuccin Mocha everywhere else.
---
--- The theme is global (one state file, one tmux server), so the focused
--- WezTerm window decides. Moving it to the other screen, or focusing a
--- WezTerm window that is already there, switches theme.
---
--- The switch itself is ~/.config/bin/theme, shared with the shell.
+-- Match the terminal theme to the screen the focused WezTerm window is on:
+-- E-Ink on the Bigme B13, dark elsewhere. Switches with ~/.config/bin/theme.
 
 local M = {}
 
---   hs -c 'for _, s in ipairs(hs.screen.allScreens()) do print(s:name()) end'
+-- List names: hs -c 'for _, s in ipairs(hs.screen.allScreens()) do print(s:name()) end'
 local EINK_SCREEN = "RTK FHD"
 
 local HOME = os.getenv("HOME")
@@ -18,16 +12,19 @@ local STATE_FILE = (os.getenv("XDG_STATE_HOME") or (HOME .. "/.local/state")) ..
 
 local log = hs.logger.new("theme", "info")
 
--- Kept referenced: a filter or watcher that nothing references gets garbage
--- collected, which silently stops it.
+-- Kept here so they aren't garbage collected
 local filter
 local screenWatcher
+
+-- One switch at a time; changes during a switch are checked afterwards
+local running
+local pending = false
 
 function M.themeFor(screenName)
   return screenName == EINK_SCREEN and "eink" or "dark"
 end
 
--- Read rather than cached, so a theme set by hand from the shell is seen.
+-- Not cached, as the shell can change it too
 local function currentTheme()
   local f = io.open(STATE_FILE, "r")
   if not f then return "dark" end
@@ -42,6 +39,11 @@ local function isWezTerm(win)
 end
 
 local function update()
+  if running then
+    pending = true
+    return
+  end
+
   local win = hs.window.focusedWindow()
   if not isWezTerm(win) then return end
   local screen = win:screen()
@@ -51,22 +53,29 @@ local function update()
   if wanted == currentTheme() then return end
 
   log.i("WezTerm on " .. screen:name() .. " - switching to " .. wanted)
-  hs.task.new(THEME_CMD, function(code, _, stderr)
+  running = hs.task.new(THEME_CMD, function(code, _, stderr)
+    running = nil
     if code ~= 0 then log.e("theme " .. wanted .. " failed: " .. stderr) end
-  end, {wanted}):start()
+    -- Only if something changed, so failures don't loop
+    if pending then
+      pending = false
+      update()
+    end
+  end, {wanted})
+  if not running:start() then
+    running = nil
+    log.e("theme " .. wanted .. " could not start")
+  end
 end
 
 function M.start()
-  -- windowMoved also fires for unfocused windows, e.g. when macOS gathers
-  -- them off a disconnected screen. update() only looks at the focused one.
   filter = hs.window.filter.new("WezTerm")
   filter:subscribe({
     hs.window.filter.windowFocused,
     hs.window.filter.windowMoved,
   }, update)
 
-  -- A screen being connected or removed can move the focused window without
-  -- the filter noticing.
+  -- Catches screens being connected or removed
   screenWatcher = hs.screen.watcher.new(update)
   screenWatcher:start()
 

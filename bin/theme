@@ -1,23 +1,14 @@
 #!/bin/sh
-# Switch the terminal colour theme between "dark" (Catppuccin Mocha) and
-# "eink" (for the Bigme B13).
+# Switch the terminal theme: "dark" (Catppuccin Mocha) or "eink" (Bigme B13).
 #
 #   theme            print the current theme
-#   theme dark|eink  switch to it
-#   theme sync       make sure the state file and Starship's config exist
+#   theme dark|eink  switch theme
+#   theme sync       create any missing theme files
 #
-# The choice lives in a state file that each tool reads:
-#
-#   WezTerm   watches the file and reloads itself
-#   Neovim    follows WezTerm's background colour at startup
-#   tmux      reads it when tmux.conf loads, so it is reloaded here
-#   Starship  can only pick a palette from inside its own config, so it runs
-#             from a generated copy of starship.toml with the palette set.
-#             `starship config` can't edit the real file: it replaces the stow
-#             symlink with a plain file.
-#
-# Hammerspoon runs this when a WezTerm window changes screen, so it must work
-# with a minimal PATH and do nothing when the theme is already right.
+# WezTerm and tmux read the state file, and Neovim follows the terminal.
+# Starship uses a generated copy of its config, as `starship config` would
+# replace the stow symlink.
+# Hammerspoon also runs this, with a minimal PATH.
 
 set -eu
 
@@ -25,30 +16,49 @@ PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
 
 state="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
 starship_src="$HOME/.config/starship/starship.toml"
-# Keep in sync with STARSHIP_CONFIG in .zshrc.
+# Same path as STARSHIP_CONFIG in .zshrc
 starship_out="${XDG_CACHE_HOME:-$HOME/.cache}/starship/starship.toml"
+
+# Only one switch at a time: re-run under a lock
+case "${1:-}" in
+  sync | dark | eink)
+    if [ -z "${THEME_LOCKED:-}" ]; then
+      lock="${state}.lock"
+      mkdir -p "$(dirname "$lock")"
+      THEME_LOCKED=1 exec lockf -k -t 10 "$lock" "$0" "$@"
+    fi
+    ;;
+esac
+
+# Clean up temp files on failure
+state_tmp=""
+starship_tmp=""
+trap 'rm -f "$state_tmp" "$starship_tmp"' EXIT
 
 current() {
   cat "$state" 2>/dev/null || echo dark
 }
 
+# Write then move, so nothing reads a half-written file
 write_state() {
   mkdir -p "$(dirname "$state")"
-  printf '%s\n' "$1" > "$state"
+  state_tmp="$(mktemp "$state.XXXXXX")"
+  printf '%s\n' "$1" > "$state_tmp"
+  mv "$state_tmp" "$state"
+  state_tmp=""
 }
 
-# Built beside the target and moved into place, so a prompt drawn mid-switch
-# never reads a half-written file.
 build_starship() {
   case "$1" in
     eink) palette=e_ink ;;
     *) palette=catppuccin_mocha ;;
   esac
   mkdir -p "$(dirname "$starship_out")"
-  tmp="$(mktemp "$starship_out.XXXXXX")"
-  cp "$starship_src" "$tmp"
-  STARSHIP_CONFIG="$tmp" starship config palette "$palette"
-  mv "$tmp" "$starship_out"
+  starship_tmp="$(mktemp "$starship_out.XXXXXX")"
+  cp "$starship_src" "$starship_tmp"
+  STARSHIP_CONFIG="$starship_tmp" starship config palette "$palette"
+  mv "$starship_tmp" "$starship_out"
+  starship_tmp=""
 }
 
 case "${1:-}" in
@@ -56,19 +66,20 @@ case "${1:-}" in
     current
     ;;
   sync)
-    # The state file must exist for WezTerm to watch it.
+    # WezTerm can only watch a file that exists
     [ -f "$state" ] || write_state dark
-    # Rebuild when starship.toml has been edited since the last build.
+    # Rebuild if starship.toml changed
     if [ ! -f "$starship_out" ] || [ "$starship_src" -nt "$starship_out" ]; then
       build_starship "$(current)"
     fi
     ;;
   dark | eink)
     [ "$1" = "$(current)" ] && exit 0
-    write_state "$1"
+    # Starship first, so a failure leaves the old theme in place
     build_starship "$1"
+    write_state "$1"
     if tmux info >/dev/null 2>&1; then
-      tmux source-file "$HOME/.config/tmux/tmux.conf"
+      tmux source-file "$HOME/.config/tmux/themes/apply.conf"
     fi
     ;;
   *)

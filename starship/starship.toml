@@ -1,7 +1,6 @@
 # General
 command_timeout = 2000
-# Theme: the `theme` command sets the palette ("catppuccin_mocha" or
-# "e_ink") in a generated copy of this file, so leave this as the default.
+# Default palette. `theme` changes it in a generated copy, not here
 palette = "catppuccin_mocha"
 
 format = """

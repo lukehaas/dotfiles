@@ -48,7 +48,13 @@ gsquash() {
   git reset --soft "$(git merge-base "$b" HEAD)" && git commit "$@"
 }
 
-alias chopen='git ls-files -z -m -o --exclude-standard | xargs -0 code .'
+# Open unstaged and untracked files in VS Code, skipping deleted ones
+chopen() {
+  {
+    git diff -z --name-only --relative --diff-filter=d
+    git ls-files -z -o --exclude-standard
+  } | xargs -0 code .
+}
 
 # Zsh plugins
 zinit light zsh-users/zsh-syntax-highlighting
@@ -62,8 +68,7 @@ autoload -Uz compinit && compinit
 zinit cdreplay -q
 
 # Initialize tools
-# Starship runs from a copy of starship.toml with the palette set by the
-# `theme` command (see bin/theme). Falls back to the real file if that fails.
+# Use the themed Starship config (see bin/theme), or the original if that fails
 export STARSHIP_CONFIG="${XDG_CACHE_HOME:-$HOME/.cache}/starship/starship.toml"
 command -v theme &>/dev/null && theme sync || export STARSHIP_CONFIG="$HOME/.config/starship/starship.toml"
 command -v starship &>/dev/null && eval "$(starship init zsh)"
@@ -124,7 +129,8 @@ alias mkdir='mkdir -p'
 alias grep='grep --color=auto'
 alias df='df -h'
 alias du='du -h'
-alias reload='source $ZDOTDIR/.zshrc; [[ -n $TMUX ]] && tmux source-file ~/.config/tmux/tmux.conf'
+# Reload tmux config, then start a fresh shell
+alias reload='[[ -n $TMUX ]] && tmux source-file ~/.config/tmux/tmux.conf; exec zsh -l'
 alias nvm='fnm'
 
 # Quick navigation

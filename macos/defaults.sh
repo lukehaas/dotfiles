@@ -160,6 +160,21 @@ defaults write com.apple.appstore InAppReviewEnabled -int 0
 # Load config from ~/.config instead of ~/.hammerspoon
 defaults write org.hammerspoon.Hammerspoon MJConfigFile "~/.config/hammerspoon/init.lua"
 
+###############################################################################
+# Firefox                                                                     #
+###############################################################################
+
+# Link settings and shortcuts (needs a profile, so open Firefox first)
+for profile in "$HOME/Library/Application Support/Firefox/Profiles/"*.default-release; do
+  [[ -d "$profile" ]] || continue
+  for file in user.js customKeys.json; do
+    target="$profile/$file"
+    # Back up if Firefox replaced the link
+    if [[ -f "$target" && ! -L "$target" ]]; then mv "$target" "$target.bak"; fi
+    ln -sf "$HOME/.dotfiles/firefox/$file" "$target"
+  done
+done
+
 for app in Finder Dock SystemUIServer; do
   killall "$app" &>/dev/null || true
 done

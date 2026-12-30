@@ -19,9 +19,7 @@ vim.opt.clipboard = "unnamedplus"
 vim.opt.ignorecase = true
 vim.opt.smartcase = true
 
--- Theme: built-in catppuccin picks Mocha or Latte from 'background', which
--- Neovim detects from the terminal. Clear the Normal background so the
--- terminal's own background (Espresso or E-Ink white) shows through.
+-- Theme: follows the terminal's light or dark background, and lets it show through
 vim.api.nvim_create_autocmd("ColorScheme", {
   pattern = "catppuccin",
   callback = function()

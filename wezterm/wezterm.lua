@@ -2,9 +2,7 @@ local wezterm = require("wezterm")
 
 local config = wezterm.config_builder()
 
--- Theme: "dark" or "eink", set by the `theme` command. Watching the file
--- makes WezTerm reload when it changes. `theme sync` creates it at shell
--- start, so it is only missing before the first shell ever runs.
+-- Theme set by the `theme` command; reloads when it changes
 local theme_file = (os.getenv("XDG_STATE_HOME") or (wezterm.home_dir .. "/.local/state")) .. "/theme"
 local theme = "dark"
 local f = io.open(theme_file, "r")
